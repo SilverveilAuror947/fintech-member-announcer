@@ -1,0 +1,20 @@
+{
+  "name": "fintech-member-announcer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/member_announcement_server.ts",
+    "setup:channel": "tsx src/create_member_channel.ts",
+    "test": "tsx --test test/announcement_policy.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
