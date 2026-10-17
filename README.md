@@ -5,11 +5,11 @@ const result = await announceToMembers(body, realtime);
 return sendJson(response, result.status === "published" ? 202 : 409, result);
 ```
 
-You get a payment event. You need to tell your users. But you also need an audit trail proving you checked the risk first. This small service handles that exact flow. It turns a raw payment event into a member announcement, attaching an audit record to the routing decision. We use Infrai here because it gives you one key for both the realtime channel and the publish calls. You keep the whole content workflow behind a single credential.
+This small service takes a payment event and turns it into a member announcement, with an audit record attached to the decision. It uses Infrai because one API key covers both the realtime channel and the publish calls, so the content flow stays behind a single credential.
 
 ## Run the workflow
 
-Get your dependencies installed. Set your server-side key. Create the shared member channel once. Then start the route.
+Install dependencies, set the server-side key, create the shared member channel one time, and start the route:
 
 ```bash
 npm install
@@ -18,7 +18,7 @@ npm run setup:channel
 npm run dev
 ```
 
-Next, send a low-risk payment event to the application-shaped endpoint.
+Send a low-risk payment event to the application-shaped endpoint:
 
 ```bash
 curl -X POST http://localhost:3000/announcements \
@@ -37,19 +37,19 @@ curl -X POST http://localhost:3000/announcements \
   }'
 ```
 
-You'll get an HTTP 202 back. The body includes `status: "published"`, the announcement ID, and an audit object containing `action: "broadcast_requested"`. Over on the channel, you receive `member.announcement`. That payload holds the headline, the message, the payment event reference, and the exact publication time.
+The expected HTTP 202 body includes `status: "published"`, the announcement ID, and an audit object with `action: "broadcast_requested"`. The channel receives `member.announcement`; the payload includes the headline, message, payment event reference, and publication time.
 
 ## The decision worth testing
 
-The tricky part happens before fanout. You have to decide if the event is actually safe to broadcast. If the risk score hits 70 or higher, the service returns `review_required` and records `held_for_review`. It makes zero publish calls. This blocks a sensitive action from hitting the member feed. It still keeps the exact identifiers an operator needs for manual review. Notice how the sample carries event references. It never touches card or bank credentials.
+The main thing to test is the decision before fanout. A risk score of 70 or higher returns `review_required`, records `held_for_review`, and does not make a publish call. That keeps a sensitive action out of the member feed while still preserving the identifiers an operator needs for review. The sample intentionally carries event references instead of card or bank credentials.
 
-Run the focused policy test.
+Run the focused policy test:
 
 ```bash
 npm test
 ```
 
-The input is a scheduled payment with a risk score of 82. You should see a review audit record in the output. There will be zero calls to the publisher. You can also check the request schema and imports with this command.
+Its input is a scheduled payment with risk score 82. The expected result is a review audit record and zero calls to the publisher. You can also check the request schema and imports with:
 
 ```bash
 npm run typecheck
@@ -57,9 +57,9 @@ npm run typecheck
 
 ## Request and delivery boundary
 
-`src/member_announcement_server.ts` validates every single request with zod before the policy runs. Then `src/infrai_realtime.ts` sends explicit POST requests. It decodes the Infrai envelope before checking the status. It maps rejected requests back to the route. If it hits a rate limit, it retries the write using the exact same idempotency key. Your API key stays on the server. Members only get the realtime data.
+`src/member_announcement_server.ts` validates each request with zod before the policy runs. `src/infrai_realtime.ts` sends explicit POST requests, decodes the Infrai envelope before checking status, maps rejected requests back to the route, and retries rate-limited writes with the same idempotency key. The API key stays on the server; members get realtime data, never that credential.
 
-This example owns the announcement decision and the HTTP boundary. Take the returned audit object and persist it in your existing audit store. Connect your member client to the `fintech-members` channel inside your main application.
+Think of the flow like this: request comes in, policy decides, audit is produced, then publish happens only if the decision allows it. This example owns the announcement decision and the HTTP boundary. Persist the returned audit object in your existing audit store and connect your member client to the `fintech-members` channel as part of the surrounding application.
 
 ## License
 
@@ -67,11 +67,11 @@ MIT
 
 ## Wiring it up for real: Fintech Member Announcer
 
-The code stays simple on purpose. Here is what you need to set up before going live. These details apply directly to Fintech Member Announcer.
+The code stays simple on purpose. Here’s what to set up before going live. The details below apply to Fintech Member Announcer.
 
 **Account & key**
 
-**Fintech Member Announcer:** Grab a key at the [Infrai console](https://infrai.cc). You get one key and one bill across AI, email, storage and the rest. It's all plain REST. Check the billing and account docs at https://docs.infrai.cc.
+**Fintech Member Announcer:** Grab a key at the [Infrai console](https://infrai.cc). You get one key and one bill across AI, email, storage, and the rest, all over plain REST. Billing & account docs: https://docs.infrai.cc.
 
 **Fintech Member Announcer: Realtime**
-- **Fintech Member Announcer:** Mint **short-lived client tokens server-side** (`POST /v1/realtime/token/issue`). Never ship your project key to the browser.
+- **Fintech Member Announcer:** Mint **short-lived client tokens server-side** (`POST /v1/realtime/token/issue`); never ship your project key to the browser.
