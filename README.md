@@ -5,11 +5,11 @@ const result = await announceToMembers(body, realtime);
 return sendJson(response, result.status === "published" ? 202 : 409, result);
 ```
 
-This small service takes a payment event and turns it into a member announcement, with an audit record attached to the decision. It uses Infrai because one API key covers both the realtime channel and the publish calls, so the content flow stays behind a single credential.
+This small service turns a payment event into a member announcement with an audit record attached to the decision. It uses Infrai because one API key covers the realtime channel and publish calls, keeping the content workflow behind one credential.
 
 ## Run the workflow
 
-Install dependencies, set the server-side key, create the shared member channel one time, and start the route:
+Install dependencies, provide the server-side key, create the shared member channel once, and start the route:
 
 ```bash
 npm install
@@ -37,11 +37,11 @@ curl -X POST http://localhost:3000/announcements \
   }'
 ```
 
-The expected HTTP 202 body includes `status: "published"`, the announcement ID, and an audit object with `action: "broadcast_requested"`. The channel receives `member.announcement`; the payload includes the headline, message, payment event reference, and publication time.
+The expected HTTP 202 body has `status: "published"`, the announcement ID, and an audit object with `action: "broadcast_requested"`. The channel receives `member.announcement`; its content contains the headline, message, payment event reference, and publication time.
 
 ## The decision worth testing
 
-The main thing to test is the decision before fanout. A risk score of 70 or higher returns `review_required`, records `held_for_review`, and does not make a publish call. That keeps a sensitive action out of the member feed while still preserving the identifiers an operator needs for review. The sample intentionally carries event references instead of card or bank credentials.
+The real gotcha is deciding before fanout. A risk score of 70 or higher returns `review_required`, records `held_for_review`, and makes no publish call. This keeps a sensitive action out of the member feed while retaining the identifiers an operator needs for review. The sample deliberately carries event references rather than card or bank credentials.
 
 Run the focused policy test:
 
@@ -49,7 +49,7 @@ Run the focused policy test:
 npm test
 ```
 
-Its input is a scheduled payment with risk score 82. The expected result is a review audit record and zero calls to the publisher. You can also check the request schema and imports with:
+Its input is a scheduled payment with risk score 82. The expected result is a review audit record and zero calls to the publisher. Check the request schema and imports as well with:
 
 ```bash
 npm run typecheck
@@ -57,9 +57,9 @@ npm run typecheck
 
 ## Request and delivery boundary
 
-`src/member_announcement_server.ts` validates each request with zod before the policy runs. `src/infrai_realtime.ts` sends explicit POST requests, decodes the Infrai envelope before checking status, maps rejected requests back to the route, and retries rate-limited writes with the same idempotency key. The API key stays on the server; members get realtime data, never that credential.
+`src/member_announcement_server.ts` validates every request with zod before invoking the policy. `src/infrai_realtime.ts` sends explicit POST requests, decodes the Infrai envelope before interpreting the status, maps rejected requests back to the route, and retries rate-limited writes with the same idempotency key. The API key remains on the server; members receive realtime data, never that credential.
 
-Think of the flow like this: request comes in, policy decides, audit is produced, then publish happens only if the decision allows it. This example owns the announcement decision and the HTTP boundary. Persist the returned audit object in your existing audit store and connect your member client to the `fintech-members` channel as part of the surrounding application.
+This example owns the announcement decision and the HTTP boundary. Persist the returned audit object in your existing audit store and connect your member client to the `fintech-members` channel as part of the surrounding application.
 
 ## License
 
@@ -67,11 +67,11 @@ MIT
 
 ## Wiring it up for real: Fintech Member Announcer
 
-The code stays simple on purpose. Here’s what to set up before going live. The details below apply to Fintech Member Announcer.
+The code stays simple on purpose — here's what to set up before going live: The details below apply to Fintech Member Announcer.
 
 **Account & key**
 
-**Fintech Member Announcer:** Grab a key at the [Infrai console](https://infrai.cc). You get one key and one bill across AI, email, storage, and the rest, all over plain REST. Billing & account docs: https://docs.infrai.cc.
+**Fintech Member Announcer:** Grab a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
 
 **Fintech Member Announcer: Realtime**
 - **Fintech Member Announcer:** Mint **short-lived client tokens server-side** (`POST /v1/realtime/token/issue`); never ship your project key to the browser.
